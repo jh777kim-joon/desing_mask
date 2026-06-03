@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MASK SYSTEM v2.6</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Bebas+Neue&display=swap" rel="stylesheet"/>
+<style>
+/* ── 팔레트: #FF1919 + #14171F 두 가지뿐 ── */
+:root{ --r:#FF1919; --b:#14171F; }
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--b)}
+
+/* CSS 스캔라인 — Three.js 없이 감시 모니터 효과 */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9990;
+  background:repeating-linear-gradient(
+    to bottom,
+    transparent 0,transparent 2px,
+    rgba(0,0,0,.12) 2px,rgba(0,0,0,.12) 4px
+  );
+}
+/* 화면 주변 CRT 비네트 */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9989;
+  background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.7) 100%);
+}
+
+/* ── PAGES ── */
+.page{position:fixed;inset:0;display:none;flex-direction:column;
+  align-items:center;justify-content:center;font-family:'VT323',monospace}
+.page.active{display:flex}
+
+/* ── BARBA.js 시뮬레이션: 레드 커튼 와이프 ── */
+.curtain{position:fixed;inset:0;background:var(--r);z-index:9995;
+  transform:scaleX(0);transform-origin:left;will-change:transform}
+
+/* ── P1: BOOT ── */
+#p-boot{align-items:flex-start;justify-content:flex-start;padding:48px 56px}
+.boot-header{font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(48px,8vw,96px);color:var(--r);letter-spacing:.06em;
+  margin-bottom:32px;line-height:1}
+.boot-header span{font-size:14px;font-family:'VT323',monospace;
+  display:block;letter-spacing:.35em;opacity:.6;margin-bottom:8px}
+.terminal{width:100%;max-width:720px;flex:1;overflow:hidden}
+#bootOut{color:var(--r);font-size:18px;line-height:1.7;white-space:pre-wrap;
+  font-family:'VT323',monospace}
+.cursor{display:inline-block;width:10px;height:18px;background:var(--r);
+  animation:blink .7s step-end infinite;vertical-align:bottom}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.proceed-bar{position:fixed;bottom:52px;left:56px;right:56px}
+.btn-proceed{
+  display:none;font-family:'VT323',monospace;font-size:22px;letter-spacing:.3em;
+  color:var(--b);background:var(--r);border:none;
+  padding:14px 44px;cursor:pointer;text-transform:uppercase;
+  position:relative;overflow:hidden;transition:filter .2s}
+.btn-proceed::before{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 4px,rgba(0,0,0,.15) 4px,rgba(0,0,0,.15) 8px)}
+.btn-proceed:hover{filter:brightness(1.15)}
+.btn-proceed.visible{display:inline-block}
+
+/* ── P2: SCAN ── */
+#p-scan{padding:0}
+.scan-layout{width:100%;height:100%;display:grid;grid-template-columns:1fr 1fr}
+.scan-left{padding:60px 52px;display:flex;flex-direction:column;justify-content:center;
+  border-right:1px solid rgba(255,25,25,.2)}
+.scan-tag{font-size:11px;letter-spacing:.5em;color:rgba(255,25,25,.5);
+  text-transform:uppercase;margin-bottom:20px}
+.scan-h{font-family:'Bebas Neue',sans-serif;font-size:clamp(52px,7vw,88px);
+  color:var(--r);line-height:.9;letter-spacing:.02em;margin-bottom:36px}
+.scan-data{display:flex;flex-direction:column;gap:14px}
+.data-row{display:flex;justify-content:space-between;align-items:baseline;
+  border-bottom:1px solid rgba(255,25,25,.12);padding-bottom:12px;
+  font-size:16px;color:rgba(255,25,25,.55)}
+.data-row strong{color:var(--r);font-weight:400}
+.scan-btn-wrap{margin-top:44px}
+.scan-right{display:flex;align-items:center;justify-content:center;position:relative}
+/* 감시 카메라 뷰파인더 CSS */
+.viewfinder{width:280px;height:280px;position:relative;border:1px solid rgba(255,25,25,.25)}
+.vf-corner{position:absolute;width:24px;height:24px;border-color:var(--r);border-style:solid}
+.vf-tl{top:-2px;left:-2px;border-width:3px 0 0 3px}
+.vf-tr{top:-2px;right:-2px;border-width:3px 3px 0 0}
+.vf-bl{bottom:-2px;left:-2px;border-width:0 0 3px 3px}
+.vf-br{bottom:-2px;right:-2px;border-width:0 3px 3px 0}
+.vf-inner{position:absolute;inset:20px;display:flex;align-items:center;justify-content:center;
+  overflow:hidden}
+/* 마스크 실루엣 (CSS만으로 감시 피사체) */
+.subject-mask{width:100px;height:130px;position:relative}
+.subject-mask::before{content:'';position:absolute;inset:0;
+  clip-path:polygon(50% 0%,90% 15%,100% 45%,90% 80%,70% 100%,50% 100%,30% 100%,10% 80%,0% 45%,10% 15%);
+  background:rgba(255,25,25,.08);border:1px solid rgba(255,25,25,.3)}
+.mask-eye-l,.mask-eye-r{position:absolute;width:22px;height:10px;background:var(--r);
+  top:38%;opacity:.8;border-radius:2px}
+.mask-eye-l{left:18%}.mask-eye-r{right:18%}
+.vf-scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--r),transparent);
+  top:0;animation:scan 2.4s linear infinite;opacity:.6}
+@keyframes scan{0%{top:0;opacity:.6}100%{top:100%;opacity:.2}}
+.vf-data{position:absolute;top:8px;left:10px;font-size:13px;color:var(--r);opacity:.6}
+.vf-rec{position:absolute;top:8px;right:10px;font-size:13px;color:var(--r);
+  display:flex;align-items:center;gap:6px}
+.rec-dot{width:7px;height:7px;border-radius:50%;background:var(--r);
+  animation:blink .9s step-end infinite}
+
+/* ── CSS 글리치 효과: 여러 text-shadow를 다른 속도로 ── */
+.glitch{position:relative;color:var(--r)}
+.glitch::before{
+  content:attr(data-text);position:absolute;top:0;left:-3px;
+  color:var(--r);background:var(--b);
+  clip-path:inset(45% 0 45% 0);
+  animation:glitch-a 3.1s infinite linear;width:100%}
+.glitch::after{
+  content:attr(data-text);position:absolute;top:0;left:3px;
+  color:var(--b);text-shadow:-1px 0 var(--r);
+  animation:glitch-b 2.7s infinite linear;width:100%}
+@keyframes glitch-a{
+  0%,90%,100%{clip-path:inset(45% 0 45% 0);transform:translate(0)}
+  1%{clip-path:inset(10% 0 75% 0);transform:translate(-5px,-2px)}
+  2%{clip-path:inset(75% 0 5% 0);transform:translate(5px,2px)}
+  3%{clip-path:inset(45% 0 45% 0);transform:translate(0)}
+  50%{clip-path:inset(60% 0 18% 0);transform:translate(-3px,1px)}
+  51%{clip-path:inset(18% 0 60% 0);transform:translate(3px,-1px)}
+  52%{clip-path:inset(45% 0 45% 0);transform:translate(0)}
+}
+@keyframes glitch-b{
+  0%,95%,100%{transform:translate(0);opacity:.7}
+  2%{transform:translate(4px,2px);opacity:.4}
+  4%{transform:translate(-4px,-2px);opacity:.7}
+  70%{transform:translate(0)}
+  71%{transform:translate(-6px,0);opacity:.5}
+  72%{transform:translate(0);opacity:.8}
+}
+/* 문자 수평 떨림 — VHS 왜곡 */
+@keyframes h-glitch{
+  0%,97%,100%{transform:translate(0)}
+  97.5%{transform:translate(-3px,0)}
+  98%{transform:translate(5px,0)}
+  98.5%{transform:translate(-2px,0)}
+  99%{transform:translate(0)}
+}
+
+/* ── P3: PROFILE ── */
+#p-profile{padding:0}
+.profile-layout{width:100%;height:100%;display:grid;grid-template-columns:1fr 1fr}
+.chart-side{padding:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-right:1px solid rgba(255,25,25,.15)}
+.chart-label{font-size:11px;letter-spacing:.4em;color:rgba(255,25,25,.5);
+  text-transform:uppercase;margin-bottom:20px}
+.chart-wrap{width:100%;max-width:380px;position:relative}
+.q-side{padding:52px 56px;display:flex;flex-direction:column;justify-content:center}
+.q-progress{display:flex;gap:8px;margin-bottom:36px}
+.q-dot{width:36px;height:3px;background:rgba(255,25,25,.2)}
+.q-dot.done{background:var(--r)}
+.q-num{font-size:13px;letter-spacing:.4em;color:rgba(255,25,25,.5);margin-bottom:16px}
+.q-text{font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(28px,3.5vw,46px);color:var(--r);line-height:1.1;
+  margin-bottom:36px;letter-spacing:.02em;animation:h-glitch 8s infinite}
+.options{display:flex;flex-direction:column;gap:12px}
+.opt{display:flex;align-items:flex-start;gap:14px;padding:16px 20px;
+  border:1px solid rgba(255,25,25,.2);cursor:pointer;
+  font-size:17px;color:rgba(255,25,25,.7);
+  transition:all .2s;position:relative;overflow:hidden}
+.opt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:0;
+  background:rgba(255,25,25,.08);transition:width .25s}
+.opt:hover{border-color:var(--r);color:var(--r)}
+.opt:hover::before{width:100%}
+.opt-key{flex-shrink:0;width:22px;height:22px;border:1px solid var(--r);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:var(--r)}
+
+/* ── P4: RESULT ── */
+#p-result{padding:0}
+.result-layout{width:100%;height:100%;display:grid;grid-template-columns:1fr 1fr}
+.result-left{display:flex;align-items:center;justify-content:center;
+  border-right:1px solid rgba(255,25,25,.15);flex-direction:column;gap:32px}
+.mask-svg-wrap{position:relative;animation:float 4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.result-right{padding:60px 56px;display:flex;flex-direction:column;justify-content:center}
+.result-tag{font-size:11px;letter-spacing:.5em;color:rgba(255,25,25,.5);margin-bottom:20px}
+.mask-name{font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(52px,7vw,92px);line-height:.88;letter-spacing:.02em;
+  margin-bottom:28px}
+.match-pct{font-size:52px;color:var(--r);margin-bottom:8px;
+  font-family:'Bebas Neue',sans-serif}
+.match-label{font-size:14px;letter-spacing:.3em;color:rgba(255,25,25,.5);margin-bottom:32px}
+.mask-desc{font-size:19px;line-height:1.75;color:rgba(255,25,25,.65);
+  max-width:380px;margin-bottom:40px}
+.trait-bars{display:flex;flex-direction:column;gap:10px;margin-bottom:40px}
+.trait-row{display:flex;align-items:center;gap:14px}
+.trait-name{font-size:13px;letter-spacing:.3em;color:rgba(255,25,25,.5);width:130px}
+.trait-bar{flex:1;height:2px;background:rgba(255,25,25,.12)}
+.trait-fill{height:100%;background:var(--r);transition:width 1.2s ease}
+.result-btns{display:flex;gap:12px}
+</style>
+</head>
+<body>
+
+<!-- ───────────── PAGE 1: BOOT ───────────── -->
+<div id="p-boot" class="page active">
+  <div>
+    <div class="boot-header">
+      <span>CLASSIFIED · UNAUTHORIZED ACCESS</span>
+      MASK<br>SYSTEM
+    </div>
+    <div class="terminal"><div id="bootOut"></div><span class="cursor" id="cur"></span></div>
+  </div>
+  <div class="proceed-bar">
+    <button class="btn-proceed" id="btnBoot" onclick="pageCut('p-scan',initScan)">
+      ▶ &nbsp;ENTER SYSTEM
+    </button>
+  </div>
+</div>
+
+<!-- ───────────── PAGE 2: SCAN ───────────── -->
+<div id="p-scan" class="page">
+  <div class="scan-layout">
+    <div class="scan-left">
+      <div class="scan-tag">// SUBJECT DETECTED</div>
+      <h2 class="scan-h">INITIATING<br>PROFILE<br>SCAN</h2>
+      <div class="scan-data">
+        <div class="data-row"><span>TIMESTAMP</span><strong id="scanTime">--:--:--</strong></div>
+        <div class="data-row"><span>SUBJECT ID</span><strong id="scanId">CALCULATING...</strong></div>
+        <div class="data-row"><span>ANONYMITY</span><strong>COMPROMISED</strong></div>
+        <div class="data-row"><span>THREAT LEVEL</span><strong>UNKNOWN</strong></div>
+        <div class="data-row"><span>STATUS</span><strong>PROFILING REQUIRED</strong></div>
+      </div>
+      <div class="scan-btn-wrap">
+        <button class="btn-proceed" onclick="pageCut('p-profile',initProfile)">
+          ▶ &nbsp;BEGIN ASSESSMENT
+        </button>
+      </div>
+    </div>
+    <div class="scan-right">
+      <div class="viewfinder">
+        <div class="vf-corner vf-tl"></div><div class="vf-corner vf-tr"></div>
+        <div class="vf-corner vf-bl"></div><div class="vf-corner vf-br"></div>
+        <div class="vf-data">CAM-01</div>
+        <div class="vf-rec"><span class="rec-dot"></span>REC</div>
+        <div class="vf-inner">
+          <div class="subject-mask">
+            <div class="mask-eye-l"></div>
+            <div class="mask-eye-r"></div>
+          </div>
+        </div>
+        <div class="vf-scan-line"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── PAGE 3: PROFILE ───────────── -->
+<div id="p-profile" class="page">
+  <div class="profile-layout">
+    <div class="chart-side">
+      <div class="chart-label">// REAL-TIME TRAIT MAPPING</div>
+      <div class="chart-wrap">
+        <canvas id="radarChart" width="360" height="360"></canvas>
+      </div>
+    </div>
+    <div class="q-side">
+      <div class="q-progress" id="qProgress"></div>
+      <div class="q-num" id="qNum">QUESTION 1 / 5</div>
+      <div class="q-text" id="qText">Loading...</div>
+      <div class="options" id="qOptions"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── PAGE 4: RESULT ───────────── -->
+<div id="p-result" class="page">
+  <div class="result-layout">
+    <div class="result-left">
+      <div class="mask-svg-wrap" id="maskSvgWrap"></div>
+    </div>
+    <div class="result-right">
+      <div class="result-tag">// MASK MATCH COMPLETE</div>
+      <div class="match-pct" id="matchPct">—</div>
+      <div class="match-label">PSYCHOLOGICAL ALIGNMENT</div>
+      <div class="mask-name glitch" id="maskName" data-text="THE PHANTOM">THE PHANTOM</div>
+      <p class="mask-desc" id="maskDesc">...</p>
+      <div class="trait-bars" id="traitBars"></div>
+      <div class="result-btns">
+        <button class="btn-proceed" onclick="pageCut('p-boot',resetSystem)">▶ &nbsp;RESTART</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script>
+/* ═══════════════════════════════════════
+   BARBA.js 시뮬레이션: 레드 커튼 와이프
+   ═══════════════════════════════════════ */
+function pageCut(nextId, cb) {
+  const curtain = document.createElement('div');
+  curtain.className = 'curtain';
+  document.body.appendChild(curtain);
+  requestAnimationFrame(() => {
+    curtain.style.transition = 'transform .28s cubic-bezier(.77,0,.175,1)';
+    curtain.style.transform = 'scaleX(1)';
+    setTimeout(() => {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(nextId).classList.add('active');
+      if(cb) cb();
+      curtain.style.transformOrigin = 'right';
+      curtain.style.transform = 'scaleX(0)';
+      setTimeout(() => curtain.remove(), 300);
+    }, 300);
+  });
+}
+
+/* ═══════════════════════════════════════
+   PAGE 1: BOOT 터미널 타이프라이터
+   ═══════════════════════════════════════ */
+const bootLines = [
+  'MASK SYSTEM v2.6.0',
+  '══════════════════════════════════════════',
+  '',
+  'INITIALIZING CORE MODULES...',
+  '> SURVEILLANCE.EXE .............. [OK]',
+  '> PROFILING.EXE ................. [OK]',
+  '> PSYCHOLOGICAL_MAPPER.EXE ...... [OK]',
+  '> IDENTITY_DESTRUCTOR.EXE ....... [OK]',
+  '> GLITCH_ENGINE.EXE ............. [OK]',
+  '',
+  'SCANNING ENVIRONMENT...',
+  '> SUBJECTS DETECTED: 1',
+  '> ANONYMITY STATUS: COMPROMISED',
+  '> BEHAVIORAL PATTERNS: ACCESSIBLE',
+  '',
+  '████████████████████████ 100%',
+  '',
+  '⚠  WARNING: PSYCHOLOGICAL PROFILING ACTIVE',
+  '   THIS SYSTEM WILL DETERMINE YOUR TRUE FACE',
+  '   THERE IS NO EXIT.',
+  '',
+  '> READY.',
+];
+
+let bootDone = false;
+(function runBoot(){
+  const out = document.getElementById('bootOut');
+  const cur = document.getElementById('cur');
+  let i = 0, j = 0;
+  function typeNext(){
+    if(i >= bootLines.length){
+      cur.style.display='none';
+      document.getElementById('btnBoot').classList.add('visible');
+      bootDone = true; return;
+    }
+    const line = bootLines[i];
+    if(j < line.length){
+      out.textContent += line[j++];
+      setTimeout(typeNext, j===1 && line==='' ? 0 : (line.startsWith('█') ? 18 : Math.random()*28+8));
+    } else {
+      out.textContent += '\n'; i++; j=0;
+      setTimeout(typeNext, line==='' ? 60 : 90);
+    }
+  }
+  typeNext();
+})();
+
+/* ═══════════════════════════════════════
+   PAGE 2: SCAN 데이터 업데이트
+   ═══════════════════════════════════════ */
+function initScan(){
+  const id = 'SUBJ-' + Math.random().toString(36).substr(2,6).toUpperCase();
+  document.getElementById('scanId').textContent = id;
+  setInterval(()=>{
+    const n = new Date();
+    document.getElementById('scanTime').textContent =
+      n.toTimeString().slice(0,8);
+  }, 1000);
+}
+
+/* ═══════════════════════════════════════
+   TRAITS + QUESTIONS
+   ═══════════════════════════════════════ */
+const traits = { obsession:0, chaos:0, intelligence:0, aggression:0, control:0, deception:0 };
+const traitLabels = {
+  obsession:'OBSESSION', chaos:'CHAOS', intelligence:'INTELLIGENCE',
+  aggression:'AGGRESSION', control:'CONTROL', deception:'DECEPTION'
+};
+
+const questions = [
+  {
+    text: '당신이 가장 원하는 순간은?',
+    opts: [
+      { text:'완벽한 계획이 실행되는 순간', add:{intelligence:3,control:3} },
+      { text:'모든 것이 불타는 순간',        add:{chaos:4,aggression:2} },
+      { text:'상대가 내 함정에 빠지는 순간', add:{deception:3,obsession:3} },
+    ]
+  },
+  {
+    text: '당신에게 규칙이란?',
+    opts: [
+      { text:'내가 설계하는 것',    add:{control:4,intelligence:2} },
+      { text:'없애야 할 것',         add:{chaos:4,aggression:2} },
+      { text:'활용하는 도구',       add:{deception:3,intelligence:2} },
+    ]
+  },
+  {
+    text: '배신당하면 당신은?',
+    opts: [
+      { text:'10년 뒤 정확하게 갚는다', add:{obsession:3,intelligence:3} },
+      { text:'즉시 보복한다',            add:{aggression:4,chaos:2} },
+      { text:'아무 일 없었던 척 한다',   add:{deception:4,control:2} },
+    ]
+  },
+  {
+    text: '당신의 공간은?',
+    opts: [
+      { text:'완벽히 정리된 지휘소',   add:{control:4,intelligence:2} },
+      { text:'혼돈 그 자체',            add:{chaos:5,aggression:1} },
+      { text:'텅 비어 있고 흔적 없음', add:{deception:3,obsession:3} },
+    ]
+  },
+  {
+    text: '마지막 순간, 당신은?',
+    opts: [
+      { text:'이미 다음 수를 읽고 있다', add:{intelligence:4,control:2} },
+      { text:'모두를 끌어들인다',          add:{chaos:2,aggression:4} },
+      { text:'사라진다',                   add:{deception:4,obsession:2} },
+    ]
+  },
+];
+
+const masks = {
+  architect: {
+    name:'THE ARCHITECT', pct:97,
+    desc:'감정 없음. 계획만 있음. 전쟁이 시작되기 전 당신은 이미 이겼다.',
+    keys:['intelligence','control']
+  },
+  feral: {
+    name:'THE FERAL', pct:91,
+    desc:'통제 불가능이 당신의 무기다. 두려움은 예측에서 태어난다. 당신은 예측되지 않는다.',
+    keys:['chaos','aggression']
+  },
+  phantom: {
+    name:'THE PHANTOM', pct:94,
+    desc:'당신은 없다. 그래서 잡을 수 없다. 집착이 그림자가 됐다.',
+    keys:['obsession','deception']
+  },
+  oracle: {
+    name:'THE ORACLE', pct:89,
+    desc:'3수 앞을 본다. 거짓말은 예술이다. 진실보다 강력하다.',
+    keys:['intelligence','deception']
+  },
+  ghost: {
+    name:'THE GHOST', pct:93,
+    desc:'모든 시스템 안에 있다. 아무도 모른다. 당신은 이미 여기 있었다.',
+    keys:['control','deception']
+  },
+  berserker: {
+    name:'THE BERSERKER', pct:88,
+    desc:'멈추지 않는다. 이게 전부다. 상대는 지칠 때까지 버티지 못한다.',
+    keys:['aggression','obsession']
+  },
+};
+
+let radarChart = null;
+let qIndex = 0;
+
+/* Chart.js 레이더 차트 */
+function initChart(){
+  const ctx = document.getElementById('radarChart').getContext('2d');
+  if(radarChart) radarChart.destroy();
+  Chart.defaults.font.family = 'VT323';
+  radarChart = new Chart(ctx, {
+    type:'radar',
+    data:{
+      labels: Object.values(traitLabels),
+      datasets:[{
+        data:[0,0,0,0,0,0],
+        backgroundColor:'rgba(255,25,25,0.1)',
+        borderColor:'#FF1919',
+        borderWidth:2,
+        pointBackgroundColor:'#FF1919',
+        pointBorderColor:'#FF1919',
+        pointRadius:5,
+        pointHoverRadius:7,
+      }]
+    },
+    options:{
+      animation:{duration:600},
+      scales:{r:{
+        min:0, max:10,
+        grid:{color:'rgba(255,25,25,0.15)'},
+        angleLines:{color:'rgba(255,25,25,0.2)'},
+        ticks:{display:false},
+        pointLabels:{color:'#FF1919',font:{size:14,family:'VT323'}},
+      }},
+      plugins:{legend:{display:false}},
+    }
+  });
+}
+
+function updateChart(){
+  if(!radarChart) return;
+  const max = Math.max(...Object.values(traits), 1);
+  radarChart.data.datasets[0].data = Object.keys(traits).map(k=>
+    Math.min(10, Math.round((traits[k]/max)*10)));
+  radarChart.update();
+}
+
+function renderQuestion(){
+  const q = questions[qIndex];
+  // 진행 점
+  const prog = document.getElementById('qProgress');
+  prog.innerHTML = questions.map((_,i)=>
+    `<div class="q-dot${i<qIndex?' done':''}"></div>`).join('');
+  document.getElementById('qNum').textContent =
+    `QUESTION ${qIndex+1} / ${questions.length}`;
+  document.getElementById('qText').textContent = q.text;
+  const opts = document.getElementById('qOptions');
+  opts.innerHTML = q.opts.map((o,i)=>`
+    <div class="opt" onclick="selectOpt(${i})">
+      <div class="opt-key">${String.fromCharCode(65+i)}</div>
+      <div>${o.text}</div>
+    </div>`).join('');
+}
+
+function selectOpt(i){
+  const add = questions[qIndex].opts[i].add;
+  Object.entries(add).forEach(([k,v])=>{ traits[k] = (traits[k]||0)+v; });
+  updateChart();
+  qIndex++;
+  if(qIndex < questions.length){
+    document.getElementById('qOptions').style.opacity='0.3';
+    setTimeout(()=>{
+      document.getElementById('qOptions').style.opacity='1';
+      renderQuestion();
+    }, 400);
+  } else {
+    setTimeout(()=> pageCut('p-result', showResult), 600);
+  }
+}
+
+function initProfile(){
+  Object.keys(traits).forEach(k=>traits[k]=0);
+  qIndex=0;
+  initChart();
+  renderQuestion();
+}
+
+/* ═══════════════════════════════════════
+   PAGE 4: RESULT
+   ═══════════════════════════════════════ */
+function determineMask(){
+  const sorted = Object.entries(traits).sort((a,b)=>b[1]-a[1]);
+  const top2 = new Set(sorted.slice(0,2).map(e=>e[0]));
+  for(const [,m] of Object.entries(masks)){
+    if(m.keys.every(k=>top2.has(k))) return m;
+  }
+  // 최고값 1개로 매칭
+  const topKey = sorted[0][0];
+  return Object.values(masks).find(m=>m.keys.includes(topKey)) || masks.phantom;
+}
+
+const maskSVGs = {
+  architect: `<svg viewBox="0 0 200 240" width="180" fill="none" stroke="#FF1919" stroke-width="1.5">
+    <polygon points="100,8 180,44 195,120 178,196 130,232 100,240 70,232 22,196 5,120 20,44" stroke-width="1"/>
+    <rect x="55" y="90" width="38" height="16" rx="2" fill="#FF1919" opacity=".8"/>
+    <rect x="107" y="90" width="38" height="16" rx="2" fill="#FF1919" opacity=".8"/>
+    <line x1="68" y1="162" x2="132" y2="162" stroke-width="2"/>
+    <line x1="80" y1="170" x2="120" y2="170" opacity=".5"/>
+    <line x1="100" y1="60" x2="100" y2="84" opacity=".4"/>
+    <line x1="60" y1="50" x2="100" y2="60" opacity=".3"/>
+    <line x1="140" y1="50" x2="100" y2="60" opacity=".3"/>
+  </svg>`,
+  feral: `<svg viewBox="0 0 200 240" width="180" fill="none" stroke="#FF1919" stroke-width="1.5">
+    <path d="M100,6 L185,40 L200,115 L185,200 L120,238 L100,240 L80,238 L15,200 L0,115 L15,40 Z" stroke-width="1"/>
+    <path d="M50,95 L75,82 L68,108 Z" fill="#FF1919" opacity=".9"/>
+    <path d="M150,95 L125,82 L132,108 Z" fill="#FF1919" opacity=".9"/>
+    <path d="M70,168 L85,155 L100,165 L115,155 L130,168" stroke-width="2" fill="none"/>
+    <line x1="30" y1="70" x2="55" y2="88" opacity=".4" stroke-width="2"/>
+    <line x1="170" y1="70" x2="145" y2="88" opacity=".4" stroke-width="2"/>
+  </svg>`,
+  phantom: `<svg viewBox="0 0 200 240" width="180" fill="none" stroke="#FF1919" stroke-width="1.5">
+    <ellipse cx="100" cy="108" rx="88" ry="102" stroke-width="1"/>
+    <ellipse cx="70" cy="100" rx="18" ry="10" fill="#FF1919" opacity=".7"/>
+    <ellipse cx="130" cy="100" rx="18" ry="10" fill="#FF1919" opacity=".7"/>
+    <path d="M70,165 Q100,178 130,165" fill="none" stroke-width="1.5"/>
+    <path d="M30,60 Q100,30 170,60" opacity=".3"/>
+  </svg>`,
+  oracle: `<svg viewBox="0 0 200 240" width="180" fill="none" stroke="#FF1919" stroke-width="1.5">
+    <polygon points="100,4 190,55 190,170 100,236 10,170 10,55" stroke-width="1"/>
+    <line x1="56" y1="104" x2="90" y2="104" stroke-width="2.5"/>
+    <line x1="110" y1="104" x2="144" y2="104" stroke-width="2.5"/>
+    <circle cx="73" cy="104" r="5" fill="#FF1919"/>
+    <circle cx="127" cy="104" r="5" fill="#FF1919"/>
+    <path d="M72,165 L88,155 L100,162 L112,155 L128,165" stroke-width="1.5" fill="none"/>
+    <circle cx="100" cy="70" r="8" fill="#FF1919" opacity=".4"/>
+  </svg>`,
+  ghost: `<svg viewBox="0 0 200 240" width="180" fill="none" stroke="#FF1919" stroke-width="1.5">
+    <path d="M100,10 C150,10 185,50 185,110 L185,220 L165,200 L145,220 L125,200 L100,220 L75,200 L55,220 L35,200 L15,220 L15,110 C15,50 50,10 100,10 Z" stroke-width="1"/>
+    <ellipse cx="72" cy="108" rx="16" ry="14" fill="#FF1919" opacity=".6"/>
+    <ellipse cx="128" cy="108" rx="16" ry="14" fill="#FF1919" opacity=".6"/>
+    <line x1="72" y1="162" x2="128" y2="162" stroke-width="1.5"/>
+  </svg>`,
+  berserker: `<svg viewBox="0 0 200 240" width="180" fill="none" stroke="#FF1919" stroke-width="1.5">
+    <path d="M100,5 L195,50 L195,130 L160,205 L130,238 L100,240 L70,238 L40,205 L5,130 L5,50 Z" stroke-width="1"/>
+    <path d="M45,100 L78,88 L65,115 Z" fill="#FF1919" opacity=".9"/>
+    <path d="M155,100 L122,88 L135,115 Z" fill="#FF1919" opacity=".9"/>
+    <path d="M65,165 L80,148 L100,158 L120,148 L135,165" stroke-width="2.5"/>
+    <line x1="15" y1="55" x2="45" y2="85" stroke-width="2" opacity=".5"/>
+    <line x1="185" y1="55" x2="155" y2="85" stroke-width="2" opacity=".5"/>
+    <line x1="25" y1="90" x2="50" y2="100" stroke-width="2" opacity=".4"/>
+    <line x1="175" y1="90" x2="150" y2="100" stroke-width="2" opacity=".4"/>
+  </svg>`,
+};
+
+function showResult(){
+  const m = determineMask();
+  const key = Object.keys(masks).find(k=>masks[k]===m) || 'phantom';
+
+  // 마스크 SVG
+  document.getElementById('maskSvgWrap').innerHTML = maskSVGs[key] || maskSVGs.phantom;
+
+  // 마스크 이름 + 글리치
+  const nameEl = document.getElementById('maskName');
+  nameEl.textContent = m.name;
+  nameEl.dataset.text = m.name;
+
+  // 매치 %
+  document.getElementById('matchPct').textContent = m.pct + '%';
+  document.getElementById('maskDesc').textContent = m.desc;
+
+  // 특성 바
+  const max = Math.max(...Object.values(traits), 1);
+  const bars = document.getElementById('traitBars');
+  bars.innerHTML = Object.entries(traits)
+    .sort((a,b)=>b[1]-a[1])
+    .slice(0,4)
+    .map(([k,v])=>`
+      <div class="trait-row">
+        <div class="trait-name">${traitLabels[k]}</div>
+        <div class="trait-bar">
+          <div class="trait-fill" style="width:${Math.round((v/max)*100)}%"></div>
+        </div>
+      </div>`).join('');
+}
+
+function resetSystem(){
+  Object.keys(traits).forEach(k=>traits[k]=0);
+  qIndex=0;
+  document.getElementById('bootOut').textContent='';
+  const cur=document.getElementById('cur'); cur.style.display='inline-block';
+  document.getElementById('btnBoot').classList.remove('visible');
+  // 부트 재실행
+  let i=0,j=0;
+  function typeNext(){
+    if(i>=bootLines.length){cur.style.display='none';document.getElementById('btnBoot').classList.add('visible');return;}
+    const line=bootLines[i];
+    const out=document.getElementById('bootOut');
+    if(j<line.length){out.textContent+=line[j++];setTimeout(typeNext,Math.random()*28+8);}
+    else{out.textContent+='\n';i++;j=0;setTimeout(typeNext,line===''?60:90);}
+  }
+  typeNext();
+}
+</script>
+</body>
+</html>
